@@ -8,9 +8,9 @@ release branches, or only as `-dev` tags, are not applied.
 
 | Line | Latest published tag | Date | Commit |
 | --- | --- | --- | --- |
-| v17 (newest stable) | **v17.0.2** | 2026-11-18 | `eea4b0052f24f5ee986b46c00ebf30bdbbf654cb` |
+| v17 (newest stable) | **v17.0.3** | 2026-12-10 | `7dece448dc40635c5cd94757a811092ce8631009` |
 | v16 | v16.0.7 | 2026-10-26 | `44861ff4ed2bdcbf2607d250600203a75ed94c59` |
-| v15 | v15.0.12 | 2026-11-18 | `94c6cd65f5c25043e5c9fdb9328d1b8d3f89941a` |
+| v15 | v15.0.13 | 2026-12-10 | `f0789604ee887183495d144f2792102c80bcf5ef` |
 | v14 | v14.0.5 | 2026-04-29 | already older than v11.0.16 |
 | v13 | v13.0.5 | 2026-01-16 | already older than v11.0.16 |
 | v12 | v12.0.4 | 2025-09-19 | already older than v11.0.16 |
@@ -28,7 +28,11 @@ v16 has no published tag after v16.0.7. v17.0.2 and v15.0.12 (both 2026-11-18)
 carry the same security set. The v15 commit is the one named below when both
 lines have the fix.
 
-Future runs should start after **v17.0.2** / **v16.0.7** / **v15.0.12** and
+v17.0.3 and v15.0.13 (both 2026-12-10) carry the 2026-12-10 security patches in
+one aggregate commit per line (`7dece448dc` / `f0789604ee`), plus the separate
+protected-branch rename fix, minimatch, x/crypto, and toolchain bumps below.
+
+Future runs should start after **v17.0.3** / **v16.0.7** / **v15.0.13** and
 ignore branch tips until those commits appear in a new tag.
 
 ## Version scheme
@@ -94,6 +98,16 @@ authorization reducer), so a straight cherry-pick does not apply.
 | `github.com/klauspost/compress` v1.20.3 | `2f15a8d128` (v1.20.2 `[SECURITY]`), then `b6b96a2ca9` | v15.0.12, v17.0.2 | [v15 #15159](https://codeberg.org/forgejo/forgejo/pulls/15159) / [v17 #15161](https://codeberg.org/forgejo/forgejo/pulls/15161) bump to v1.20.2. The debian parser commit in the same tags requires v1.20.3, which is what v15.0.12 and v17.0.2 ship. v11 was v1.18.7 |
 | `golang.org/x/net` v0.62.0 | `44426ef404` | v15.0.12, v17.0.2 | [v15 #15063](https://codeberg.org/forgejo/forgejo/pulls/15063) / [v17 #15065](https://codeberg.org/forgejo/forgejo/pulls/15065). `[SECURITY]`. Also pulls `x/crypto` v0.58.0, `x/sync` v0.24.0, `x/sys` v0.49.0, `x/text` v0.43.0, and `x/tools` v0.51.0 |
 | Go toolchain `go1.26.11` | `11c63cb45e` | v15.0.12, v17.0.2 | [v15 #15224](https://codeberg.org/forgejo/forgejo/pulls/15224) / [v17 #15225](https://codeberg.org/forgejo/forgejo/pulls/15225). The commit title is not `[SECURITY]`. Both published tags pin this toolchain, and `.github/workflows/release.yml` follows `go.mod`, same as go1.26.10. `go 1.26.0` stays |
+| `REVERSE_PROXY_TRUSTED_PROXIES` is enforced for reverse-proxy authentication | `f0789604ee` inside the 2026-12-10 aggregate / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). Adapted to the v11 auth signature (`Verify` returns a user and an error). `CaptureOriginalRemoteAddr` runs in `ProtocolMiddlewares` before `proxy.ForwardedHeaders`. An unparseable trusted-proxies value is a fatal startup error. Breaking: reverse-proxy auth now needs the proxy IP or CIDR in the setting |
+| Issue search with `AllPublic` requires a public owner | `f0789604ee` / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). The public-repo subquery also requires owner visibility `VisibleTypePublic`, with the upstream test on repos 32, 38, and 40 |
+| A pull request head is not pushed to the base repo after the poster loses head visibility | `f0789604ee` / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). `PushToBaseRepo` loads the poster and requires `CanRead(unit.TypeCode)` on the head repo. A nil poster stops the push. The upstream integration test is skipped (see Skipped) |
+| Release artifact deletion outside a release is removed | `f0789604ee` / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). The legacy storage delete loop in `UpdateRelease` is gone |
+| Annotated tag headers are parsed positionally | `f0789604ee` / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). `object`, `type`, and `tag` must come first in that order. `tagger` is optional. Later copies stay unparsed. The upstream test cases are ported, keeping v11 `EqualValues` assertions |
+| `dump-repo` release assets cannot escape the dump directory | `f0789604ee` / `7dece448dc` | v15.0.13, v17.0.3 | [v15 #15584](https://codeberg.org/forgejo/forgejo/pulls/15584) / [v17 #15583](https://codeberg.org/forgejo/forgejo/pulls/15583). `CreateReleases` writes through `os.OpenRoot` handles for `release_assets` and the per-tag directory |
+| Non-admins cannot rename a protected branch, the default branch, or into a protected branch | `0dcb44b4b2` / `4c9513b842bdf208d057de476821c35ecf902513` | v15.0.13, v17.0.3 | [v15 #15562](https://codeberg.org/forgejo/forgejo/pulls/15562) / [v17 #15563](https://codeberg.org/forgejo/forgejo/pulls/15563), backport of #15454. Adapted to v11 `ctx.Doer` and `ctx.Repo.Permission` fields. The API returns 403 for permission and protected-branch errors. The integration test uses `onGiteaRun` (the v11 name for upstream `onApplicationRun`) |
+| `minimatch` 11.0.10 | `4985a8c355` (11.0.8 was `8d96fcd85e`) | v15.0.13, v17.0.3 | [v15 #15531](https://codeberg.org/forgejo/forgejo/pulls/15531) / [v17 #15532](https://codeberg.org/forgejo/forgejo/pulls/15532), both `[SECURITY]`. v11 was 11.0.1. The lockfile top-level `@isaacs/nonrecursive-glob-match` 1.1.0 already satisfies the new `^1.1.0` range, and nested `brace-expansion` 5.0.13 satisfies `^5.0.12` |
+| `golang.org/x/crypto` v0.59.0 | `a008ab6236` | v15.0.13, v17.0.3 | [v15 #15471](https://codeberg.org/forgejo/forgejo/pulls/15471) / [v17 #15472](https://codeberg.org/forgejo/forgejo/pulls/15472). `[SECURITY]`. Upstream drops `ssh-dss` keys, and the DSA test keys move to the invalid list. Also pulls `x/mod` v0.42.0, `x/sync` v0.25.0, `x/sys` v0.50.0, `x/text` v0.44.0, and `x/tools` v0.52.0, the same versions v15.0.13 ships |
+| Go toolchain `go1.26.12` | `583cde74ae` | v15.0.13, v17.0.3 | [v15 #15569](https://codeberg.org/forgejo/forgejo/pulls/15569). The commit title is not `[SECURITY]`. Both published tags pin this toolchain, and `.github/workflows/release.yml` `go-version` and `GOTOOLCHAIN` move with it. `go 1.26.0` stays |
 
 ## Skipped
 
@@ -115,6 +129,8 @@ authorization reducer), so a straight cherry-pick does not apply.
 | NuGet authorization reducer | reducer half of `4ff23f1ffb` | `services/authz` is not on v11. The scope return is ported above |
 | Repo-specific access tokens on activity feeds and the heatmap | reducer half of `94c6cd65f5` / `eea4b0052f` | `services/authz`, `ctx.Reducer()`, and `createFineGrainedRepoAccessToken` are not on v11. The semgrep rule that requires `AuthorizationReducer` on `GetFeedsOptions` is the same feature. The public-only half is ported above |
 | Replace `blakesmith/ar` with the `code.forgejo.org/crystal/ar` mirror | `3e36a8f11a` / `e02b117` | Not marked `[SECURITY]`. The author describes the govulncheck report as a request-level panic, not an exploitable issue. The debian parser change in the same tags removes production use of that library |
+| Repo-specific access tokens reading other private repo metadata | `1bb1fc602c` / `9e0b676870` | `GetUserRepoPermissionWithReducer` and repo-specific tokens do not exist on v11, so the `AccessModeNone` reduction has no caller here |
+| Pull-request head visibility integration test | test half of `f0789604ee` / `7dece448dc` (`TestPullRequestRequiresHeadVisibility`) | Needs `tests/forgery` (`CreateRepository`), which v11 does not have. The `PushToBaseRepo` check is ported above |
 
 ## Adaptations
 
@@ -133,4 +149,7 @@ authorization reducer), so a straight cherry-pick does not apply.
 - `ReplaceInactivePrimaryEmail` calls the unexported primary-email helper, so replacing an inactive primary during registration still works. The settings form redirects when the address is missing or not activated.
 - Commit parsing keeps `encoding` and `change-id` in the signature payload. A second `tree`, `parent`, `author`, or `committer` after the positional headers does not replace them.
 - Activity feeds and the heatmap do not grow an `AuthorizationReducer` field. A public-only token adds a repository subquery from `PublicRepositoryFilter`, which matches `RepoVisibleToPublicOnly`.
-- The GitHub release workflow `go-version` and `GOTOOLCHAIN` are go1.26.11, matching `go.mod`.
+- The GitHub release workflow `go-version` and `GOTOOLCHAIN` are go1.26.12, matching `go.mod`.
+- Reverse-proxy auth on v11 returns `(*User, error)` from `Verify`, not an auth `MethodOutput`. A missing capture middleware or settings is an error, and an untrusted peer returns `nil, nil` (not attempted), which matches the upstream `AuthenticationNotAttempted` outcome.
+- `PushToBaseRepo` on v11 already loads the issue and poster to build the push environment. The visibility check reuses those loads and runs before `git.Push`, with no temp-repo open step to guard.
+- The protected-branch rename API and web handlers pass `ctx.Repo.Permission` (v11 field) instead of upstream `ctx.Repo().Permission`. The rename integration test uses `onGiteaRun`, the v11 name for upstream `onApplicationRun`, because branch creation goes through the pre-receive hook of a running server.

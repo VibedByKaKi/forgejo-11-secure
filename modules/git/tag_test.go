@@ -82,6 +82,47 @@ v0
 `,
 			},
 		}},
+
+		// attempt to corrupt tags with additional headers in wrong positions that git doesn't interpret
+		{
+			data: []byte(`object 3b114ab800c6432ad42387ccf6bc8d4388a2885a
+type commit
+tag 1.22.0
+tagger Lucas Michot <lucas@semalead.com> 1484491741 +0100
+object 1231212312123121231212312123121231212312
+type blob
+tag 1.23.0
+tagger Jane Doe <jane.doe@example.com> 1709146405 +0100
+
+`),
+			tag: Tag{
+				Name:      "",
+				ID:        Sha1ObjectFormat.EmptyObjectID(),
+				Object:    &Sha1Hash{0x3b, 0x11, 0x4a, 0xb8, 0x0, 0xc6, 0x43, 0x2a, 0xd4, 0x23, 0x87, 0xcc, 0xf6, 0xbc, 0x8d, 0x43, 0x88, 0xa2, 0x88, 0x5a},
+				Type:      "commit",
+				Tagger:    &Signature{Name: "Lucas Michot", Email: "lucas@semalead.com", When: time.Unix(1484491741, 0)},
+				Message:   "",
+				Signature: nil,
+			},
+		},
+
+		// tagger may be absent on old commits
+		{
+			data: []byte(`object 3b114ab800c6432ad42387ccf6bc8d4388a2885a
+type commit
+tag 1.22.0
+
+`),
+			tag: Tag{
+				Name:      "",
+				ID:        Sha1ObjectFormat.EmptyObjectID(),
+				Object:    &Sha1Hash{0x3b, 0x11, 0x4a, 0xb8, 0x0, 0xc6, 0x43, 0x2a, 0xd4, 0x23, 0x87, 0xcc, 0xf6, 0xbc, 0x8d, 0x43, 0x88, 0xa2, 0x88, 0x5a},
+				Type:      "commit",
+				Tagger:    &Signature{},
+				Message:   "",
+				Signature: nil,
+			},
+		},
 	}
 
 	for _, test := range testData {

@@ -5,6 +5,8 @@
 package auth
 
 import (
+	"fmt"
+	"net"
 	"net/http"
 	"strings"
 
@@ -105,6 +107,23 @@ func (r *ReverseProxy) getUserFromAuthEmail(req *http.Request) *user_model.User 
 // and failing that it will attempt to load it based on the email (see docs for getUserFromAuthEmail).
 // Returns nil if the headers are empty or the user is not found.
 func (r *ReverseProxy) Verify(req *http.Request, w http.ResponseWriter, store DataStore, sess SessionStore) (*user_model.User, error) {
+	remoteAddr, ok := middleware.OriginalRemoteAddr(req.Context())
+	if !ok {
+		return nil, fmt.Errorf("reverse proxy authentication internal error: the CaptureOriginalRemoteAddr HTTP middleware is missing on this request")
+	}
+
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return nil, fmt.Errorf("reverse proxy error: remote address %q could not be parsed: %w", remoteAddr, err)
+	}
+
+	if setting.ReverseProxyTrustedProxiesTester == nil {
+		return nil, fmt.Errorf("reverse proxy settings not loaded")
+	} else if ip := net.ParseIP(host); ip == nil {
+		return nil, fmt.Errorf("reverse proxy error: remote address %q could not be parsed as IP address", host)
+	} else if !setting.ReverseProxyTrustedProxiesTester.IsTrustedProxy(ip) {
+		return nil, nil
+	}
 	user, err := r.getUserFromAuthUser(req)
 	if err != nil {
 		return nil, err
