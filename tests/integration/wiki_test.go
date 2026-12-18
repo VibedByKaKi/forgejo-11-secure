@@ -225,18 +225,18 @@ func Test_RepoWikiPages(t *testing.T) {
 }
 
 func TestRepoWikiPushPRReferences(t *testing.T) {
-	onApplicationRun(t, func(t *testing.T, u *url.URL) {
-		owner := forgery.CreateUser(t, nil)
-		repo := forgery.CreateRepository(t, owner, &forgery.CreateRepositoryOptions{
-			Files: forgery.FilesInit{},
+	onGiteaRun(t, func(t *testing.T, u *url.URL) {
+		owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		repo, _, reset := tests.CreateDeclarativeRepoWithOptions(t, owner, tests.DeclarativeRepoOptions{
+			EnabledUnits: optional.Some([]unit_model.Type{unit_model.TypeWiki}),
 		})
-		forgery.EnableRepoUnits(t, repo, unit_model.TypeWiki)
+		defer reset()
 
 		unittest.AssertCount(t, &issues_model.PullRequest{BaseRepoID: repo.ID}, 0)
 
-		session := loginUser(t, repo.Owner.Name)
+		session := loginUser(t, owner.LoginName)
 		token := getTokenForLoggedInUser(t, session, auth_model.AccessTokenScopeWriteRepository)
-		urlStr := fmt.Sprintf("/api/v1/repos/%s/%s/wiki/new", repo.Owner.Name, repo.Name)
+		urlStr := fmt.Sprintf("/api/v1/repos/%s/%s/wiki/new", owner.LoginName, repo.Name)
 		req := NewRequestWithJSON(t, "POST", urlStr, &api.CreateWikiPageOptions{
 			Title:         "Test Page",
 			ContentBase64: base64.StdEncoding.EncodeToString([]byte("# Test Page\n\nThis page has some content, initializing the wiki repo.\n")),
@@ -244,10 +244,9 @@ func TestRepoWikiPushPRReferences(t *testing.T) {
 		}).AddTokenAuth(token)
 		MakeRequest(t, req, http.StatusCreated)
 
-		wikiURLOrig := repo.WikiCloneLink().HTTPS
-		wikiURL, err := url.Parse(wikiURLOrig)
+		wikiURL, err := url.Parse(repo.WikiCloneLink().HTTPS)
 		require.NoError(t, err)
-		wikiURL.User = url.UserPassword(repo.Owner.Name, userPassword)
+		wikiURL.User = url.UserPassword(owner.LoginName, userPassword)
 
 		t.Logf("WikiCloneLink = %q", wikiURL.String())
 		dstPath := t.TempDir()
@@ -265,20 +264,17 @@ func TestRepoWikiPushPRReferences(t *testing.T) {
 		// error -- it should just cause a meaningless refs/for/... ref in the wiki repo.  If wiki repos aren't exempt
 		// from proc-receive it will typically cause an error because we're pushing a ref for a commit that doesn't
 		// exist in the code repo, it only exists in the wiki repo.
-		cmd := git.NewCommand(t.Context())
-		_, credCleanup, err := cmd.AddAuthCredentialHelperForRemote(wikiURL.String())
-		require.NoError(t, err)
-		defer credCleanup()
-		cmd.AddArguments("push", "origin", "HEAD:refs/for/main/my-topic")
+		refName := fmt.Sprintf("refs/for/%s/my-topic", repo.DefaultBranch)
+		cmd := git.NewCommand(t.Context(), "push")
+		cmd.AddDynamicArguments(wikiURL.String(), "HEAD:"+refName)
 		_, _, err = cmd.RunStdString(&git.RunOpts{Dir: dstPath})
 		require.NoError(t, err)
 
 		// sanity check that the ref was created in the wiki repo
-		repo.WikiPath()
 		wikiRepo, err := gitrepo.OpenWikiRepository(t.Context(), repo)
 		require.NoError(t, err)
 		defer wikiRepo.Close()
-		_, err = wikiRepo.GetRefCommitID("refs/for/main/my-topic")
+		_, err = wikiRepo.GetRefCommitID(refName)
 		require.NoError(t, err)
 
 		// impossible for a PR to be created since the ref doesn't exist in the target repo, but just double-check:
