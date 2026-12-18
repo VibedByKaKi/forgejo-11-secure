@@ -8,9 +8,9 @@ release branches, or only as `-dev` tags, are not applied.
 
 | Line | Latest published tag | Date | Commit |
 | --- | --- | --- | --- |
-| v17 (newest stable) | **v17.0.3** | 2026-12-10 | `7dece448dc40635c5cd94757a811092ce8631009` |
+| v17 (newest stable) | **v17.0.4** | 2026-12-17 | `a6161221d8ee540e12e947f9ce8deca6acde2404` |
 | v16 | v16.0.7 | 2026-10-26 | `44861ff4ed2bdcbf2607d250600203a75ed94c59` |
-| v15 | v15.0.13 | 2026-12-10 | `f0789604ee887183495d144f2792102c80bcf5ef` |
+| v15 | v15.0.14 | 2026-12-17 | `322cc3ee8c41c1c9c34048412f40f234fdb7ce67` |
 | v14 | v14.0.5 | 2026-04-29 | already older than v11.0.16 |
 | v13 | v13.0.5 | 2026-01-16 | already older than v11.0.16 |
 | v12 | v12.0.4 | 2025-09-19 | already older than v11.0.16 |
@@ -32,7 +32,11 @@ v17.0.3 and v15.0.13 (both 2026-12-10) carry the 2026-12-10 security patches in
 one aggregate commit per line (`7dece448dc` / `f0789604ee`), plus the separate
 protected-branch rename fix, minimatch, x/crypto, and toolchain bumps below.
 
-Future runs should start after **v17.0.3** / **v16.0.7** / **v15.0.13** and
+v17.0.4 and v15.0.14 (both 2026-12-17) carry the 2026-12-17 security patches in
+one aggregate commit per line (`a6161221d8` / `322cc3ee8c`), plus the chi and
+x/net bumps below.
+
+Future runs should start after **v17.0.4** / **v16.0.7** / **v15.0.14** and
 ignore branch tips until those commits appear in a new tag.
 
 ## Version scheme
@@ -108,6 +112,13 @@ authorization reducer), so a straight cherry-pick does not apply.
 | `minimatch` 11.0.10 | `4985a8c355` (11.0.8 was `8d96fcd85e`) | v15.0.13, v17.0.3 | [v15 #15531](https://codeberg.org/forgejo/forgejo/pulls/15531) / [v17 #15532](https://codeberg.org/forgejo/forgejo/pulls/15532), both `[SECURITY]`. v11 was 11.0.1. The lockfile top-level `@isaacs/nonrecursive-glob-match` 1.1.0 already satisfies the new `^1.1.0` range, and nested `brace-expansion` 5.0.13 satisfies `^5.0.12` |
 | `golang.org/x/crypto` v0.59.0 | `a008ab6236` | v15.0.13, v17.0.3 | [v15 #15471](https://codeberg.org/forgejo/forgejo/pulls/15471) / [v17 #15472](https://codeberg.org/forgejo/forgejo/pulls/15472). `[SECURITY]`. Upstream drops `ssh-dss` keys, and the DSA test keys move to the invalid list. Also pulls `x/mod` v0.42.0, `x/sync` v0.25.0, `x/sys` v0.50.0, `x/text` v0.44.0, and `x/tools` v0.52.0, the same versions v15.0.13 ships |
 | Go toolchain `go1.26.12` | `583cde74ae` | v15.0.13, v17.0.3 | [v15 #15569](https://codeberg.org/forgejo/forgejo/pulls/15569). The commit title is not `[SECURITY]`. Both published tags pin this toolchain, and `.github/workflows/release.yml` `go-version` and `GOTOOLCHAIN` move with it. `go 1.26.0` stays |
+| Commit status target URLs must be HTTP or HTTPS | `61a2f9d83e` / `1c8c5b1580` | v15.0.14, v17.0.4 | [v15 #15691](https://codeberg.org/forgejo/forgejo/pulls/15691) / [v17 #15690](https://codeberg.org/forgejo/forgejo/pulls/15690). `CommitStatusTargetURL` rejects any other scheme, so a `file:` or similar URL is never fetched |
+| `POST /user/keys` requires basic auth or reverse-proxy auth | `88b6535e9a` / `5fbf8e90f0` | v15.0.14, v17.0.4 | [v15 #15691](https://codeberg.org/forgejo/forgejo/pulls/15691) / [v17 #15690](https://codeberg.org/forgejo/forgejo/pulls/15690). An access token cannot create an SSH key, which would otherwise escalate a limited token to full API access through HTTP signatures. Same guard as `CreateAccessToken` |
+| Branch protection file rules cannot be bypassed with quoted filenames | `fc49f00479` / `333382bb90` | v15.0.14, v17.0.4 | [v15 #15691](https://codeberg.org/forgejo/forgejo/pulls/15691) / [v17 #15690](https://codeberg.org/forgejo/forgejo/pulls/15690). `GetAffectedFiles` runs `git diff --name-only -z` and splits on NUL, so a filename with spaces, quotes, or newlines is one entry, not several. The upstream `TestGetAffectedFiles` is ported |
+| Repository initialization cannot write outside its temporary directory | `b26b2dc1f9` / `48da9ff80e` | v15.0.14, v17.0.4 | [v15 #15691](https://codeberg.org/forgejo/forgejo/pulls/15691) / [v17 #15690](https://codeberg.org/forgejo/forgejo/pulls/15690). `prepareRepoCommit` writes the README, `.gitignore`, and LICENSE through `os.OpenRoot(tmpDir)`, so a symlink in the cloned source cannot redirect those writes. The upstream test is ported; its duplicate `TestCreateRepository` is dropped because v11 already has one |
+| The proc-receive hook ignores wiki repositories | `14bdbc2b95` / `511394884d` | v15.0.14, v17.0.4 | [v15 #15691](https://codeberg.org/forgejo/forgejo/pulls/15691) / [v17 #15690](https://codeberg.org/forgejo/forgejo/pulls/15690). `cmd/hook.go` reads `GITEA_REPO_IS_WIKI` and `HookProcReceive` answers `IsNotMatched` for every ref, so git's normal receive-pack handles a `refs/for/...` push into a wiki instead of the AGit pull-request code. The upstream integration test is adapted: `onGiteaRun`, a declarative repository, and a credentialed push URL, since v11 has no `forgery` package or `AddAuthCredentialHelperForRemote` |
+| `github.com/go-chi/chi/v5` v5.5.0 | `09009354a5` / `dc2defb35f` | v15.0.14, v17.0.4 | `[SECURITY]`. v11 was v5.3.2 |
+| `golang.org/x/net` v0.64.0 | `0a1b990f87` / `e815620f6c` | v15.0.14, v17.0.4 | `[SECURITY]`. Also pulls `x/crypto` v0.60.0, which is what both tags ship. v11 was x/net v0.62.0 and x/crypto v0.59.0 |
 
 ## Skipped
 
