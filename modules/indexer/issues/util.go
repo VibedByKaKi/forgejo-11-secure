@@ -44,6 +44,9 @@ func getIssueIndexerData(ctx context.Context, issueID int64) (*internal.IndexerD
 	if err := issue.LoadAttributes(ctx); err != nil {
 		return nil, false, err
 	}
+	if err := issue.Repo.LoadOwner(ctx); err != nil {
+		return nil, false, err
+	}
 
 	labels := make([]int64, 0, len(issue.Labels))
 	for _, label := range issue.Labels {
@@ -95,7 +98,7 @@ func getIssueIndexerData(ctx context.Context, issueID int64) (*internal.IndexerD
 	return &internal.IndexerData{
 		ID:                 issue.ID,
 		RepoID:             issue.RepoID,
-		IsPublic:           !issue.Repo.IsPrivate,
+		IsPublic:           !issue.Repo.IsPrivate && issue.Repo.Owner.Visibility.IsPublic(),
 		Title:              issue.Title,
 		Content:            issue.Content,
 		Comments:           comments,

@@ -240,6 +240,13 @@ func notify(ctx context.Context, input *notifyInput) error {
 
 	if input.PullRequest != nil {
 		// detect pull_request_target workflows
+		// Pull requests cannot be created unless their base reference is a branch.  But, in case a pull request already
+		// existed before this restriction was added, or there's some other mechanism that can change this state (e.g.
+		// delete a branch that shadowed a name, and still have a PR open that uses that name) sanity-check this
+		// condition as it is security-sensitive.
+		if !git.IsBranchExist(ctx, input.Repo.RepoPath(), input.PullRequest.BaseBranch) {
+			return fmt.Errorf("base branch %q for PR ID=%d is not a branch", input.PullRequest.BaseBranch, input.PullRequest.ID)
+		}
 		baseRef := git.BranchPrefix + input.PullRequest.BaseBranch
 		baseCommit, err := gitRepo.GetCommit(baseRef)
 		if err != nil {
